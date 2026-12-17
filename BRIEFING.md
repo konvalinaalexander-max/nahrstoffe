@@ -44,7 +44,7 @@ Agronom und sein Chef am PC; hinten am Tank die Mitarbeitenden mit dem Handy
 
 | Reiter | Was er zeigt |
 |---|---|
-| **Blattsaft & Giesswasser** (öffnet **immer** zuerst) | **Zwei Grafiken mit je eigener Datumsachse**, gemeinsam gezoomt: Blattsaft (Kopfzeile: Blatt beide/jung/alt, Anzeige Messwert / Lage im Optimum; darunter die Nährstoffe und «Punkte verbinden»), **dazwischen das Kulturmanagement**, dann Giesswasser (Kopfzeile: Zeichen der Stellen, «Stellen zuordnen · n offen»; darunter die Stoffe und «Punkte verbinden»). **Biovin steht hier nicht** (nur Darstellung; die Gaben bleiben, im Tank-Reiter stehen sie). Oben die **Zeitzeile** mit − / + rechts, unten der **Rollbalken**. Zeigen → Kästchen, Klick → Bericht. |
+| **Blattsaft & Giesswasser** (öffnet **immer** zuerst) | **Zwei Grafiken mit je eigener Datumsachse**, gemeinsam gezoomt: Blattsaft (Kopfzeile: Blatt beide/jung/alt, Anzeige Messwert / Lage im Optimum; darunter die Nährstoffe und «Punkte verbinden»), **dazwischen das Kulturmanagement**, dann Giesswasser (Kopfzeile: Zeichen der Stellen, «Stellen zuordnen · n offen»; darunter die Stoffe und «Punkte verbinden»). **Biovin steht hier nicht** (nur Darstellung; die Gaben bleiben, im Tank-Reiter stehen sie). Oben die **Zeitzeile** mit − / + rechts, unten der **Rollbalken**. Zeigen → Kästchen, Klick → Bericht. **Oben im Bericht** je Probe ein Häkchen «In der Grafik zeigen» (Blattsaft: junges und altes Blatt getrennt): abgehakt steht die Probe nicht mehr in der Grafik, gilt für alle (Feld `verlaufAus` an der Probe), die Werte bleiben im Bestand und im Bericht. Im Kopf der Grafik dann «n Proben ausgeblendet ›» – Liste mit «wieder zeigen»; in den Analysen «nicht in der Grafik». |
 | **Living Herbs vs Topfbasilikum** | Ein Vergleich **an einem Tag** (Abschnitt 8b): fünf Einsendungen vom 09.04.2026, acht Laborproben. Oben **fünf Zeilen** mit den Beschreibungen aus dem Mail des Betriebs, je mit Nummer ①–⑤ (das Kennzeichen der Probe überall), Gruppe (Living Herbs / Topfbasilikum / nicht angegeben), Blattzeichen ● ◆, «Bericht ›» und ✎ (Text und Gruppe ändern – gilt für alle, wird als «geändert» vermerkt). Antippen blendet eine Probe ein oder aus. **«＋ Analyse aus dem Bestand hinzufügen»** nimmt weitere Blattsaftberichte als eigene Zeilen dazu (Nummer 6, 7 …, mit Datum; sie bleiben im Verlauf; ✎ → «Aus dem Vergleich nehmen», die Analyse bleibt im Bestand). Darunter **je gewähltem Nährstoff eine Kachel** mit eigener Achse ab 0 (die Auswahl wie im Blattsaft, ohne Grenze; «alle · keine» daneben – weitere Kacheln reihen sich Zeile um Zeile): je Probe eine Gruppe Balken (zwischen den Gruppen eine dünne gestrichelte Linie), junges Blatt voll, altes hell mit Rand, Farbe = Nährstoff wie überall, dahinter das Optimum des Labors als Band (Nitrat: liegt es weit über allen Werten, als Streifen oben «↑ oberhalb»), unter der Gruppe die Nummer. Blatt beide/jung/alt, Messwert / Lage im Optimum, «Werte als Tabelle». **Zeigen** auf einen Balken, eine Nummer oder eine Zeile hebt die Probe in allen Kacheln und ihre Zeile hervor (die anderen treten zurück); Klick → Bericht. Am Handy: erstes Tippen zeigt, zweites öffnet. Die Vergleichsproben stehen **nicht im Verlauf** Blattsaft & Giesswasser (dort ein Hinweis «8 Vergleichsproben vom 09.04.2026 ›»), ausser man schaltet «auch im Verlauf zeigen» ein. Ob 08-441 Living Herbs oder Topfbasilikum war, sagt das Mail nicht – das steht so da. |
 | **pH, EC & O₂** | Die Messungen am Tank (Excel, Handy, Datenpaket) – nicht die Laborwerte: pH, **gleich darunter das Kulturmanagement** (mit Biovin), dann EC (Ring: frisch angesetzt) und Sauerstoff, je mit eigener Datumsachse, gemeinsam gezoomt; die Stelle links in der Zeitzeile; liegen die Messungen zu eng, wird **verdichtet** (Mittel je halben oder ganzen Tag mit Strich, siehe unten); darunter die Liste aller Messungen, **eingeklappt**, mit «Excel oder CSV einlesen». |
 | **Einträge Mobile App** | Alles, was über die Handy-Seite (`/maske`) kam (Messungen und Beigaben), als Liste mit Name, Uhrzeit, Werten. Visualisierung folgt später. |
@@ -179,7 +179,7 @@ Was im Parser teuer gelernt ist und bleiben muss:
 
 ```js
 {schema:12, version, gespeichert,
- analysen:[],      // je Probe: typ, datum, satz, zusatz, blattalter, zustand, stelle,
+ analysen:[],      // je Probe: typ, datum, satz, zusatz, blattalter, zustand, stelle, verlaufAus?,
                    // laborId, kultur, werte{k:{wert,unter}}, optima{k:[lo,hi]}, quelle{datei,text}
  ereignisse:[],    // Gaben und Ereignisse: typ, datum, zeit, mittel, menge, einheit,
                    // jeReservoir, stelle, felder{}, notiz, wer, quelle ('hand'|'excel'|'paket'|'erfassen')
@@ -387,14 +387,14 @@ h=io.open('basilikum.html',encoding='utf-8').read()
 io.open('pruefung/app.js','w',encoding='utf-8').write(re.findall(r'<script>(.*?)</script>',h,re.S)[-1])"
 node --check pruefung/app.js
 
-# ohne Browser (814 Einzelprüfungen; im Browser rund 475)
-for t in n1 g1 n4 x1 d1 st1 o1 z1 k1 server1 vg1; do node pruefung/$t.js; done
+# ohne Browser (834 Einzelprüfungen; im Browser rund 500)
+for t in n1 g1 n4 x1 d1 st1 o1 z1 k1 server1 vg1 vw1; do node pruefung/$t.js; done
 
 # im Browser (Chromium + playwright; NODE_PATH mit pdfjs-dist@3.11.174, jsqr, pngjs)
 node pruefung/browser.js   node pruefung/upload.js   node pruefung/gwupload.js
 node pruefung/rundreise.js node pruefung/tank.js     node pruefung/online.js
 node pruefung/paket.js     node pruefung/pdfbau-pruefen.js
-node pruefung/vergleich.js
+node pruefung/vergleich.js node pruefung/verlaufwahl.js
 ```
 
 `upload.js` und `gwupload.js` brauchen keine echten PDFs mehr: `pdfbau.js`

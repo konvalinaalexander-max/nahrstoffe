@@ -284,6 +284,11 @@ button.klein.offen{color:var(--ink)}
 .vgTabelle{margin-top:10px}
 .vgTag{gap:4px;padding-left:3px}.vgTag .vgNr{min-width:16px;height:16px;font-size:10px}
 .vgHin{margin-left:4px}
+.verlaufWahl{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;margin:0 0 12px;padding:9px 12px;border-radius:10px;background:var(--ok-soft);border:1px solid var(--ok-line)}
+.verlaufWahl.aus{background:var(--card2);border-color:var(--line)}
+.verlaufHaken{display:inline-flex;gap:7px;align-items:center;font-size:13px;font-weight:600;cursor:pointer}
+.verlaufHaken input{width:17px;height:17px;margin:0}
+.verlaufHaken.aus{color:var(--muted);font-weight:500}
 .vgPlus{display:block;width:100%;margin-top:6px;border:1px dashed var(--line);background:none;color:var(--muted);text-align:left;padding:8px 12px;border-radius:10px;font-size:13px}
 .vgPlus:hover{color:var(--ink);border-color:var(--ink);background:var(--card2)}
 .vgWahlListe{display:flex;flex-direction:column;gap:2px;max-height:55vh;overflow:auto}
@@ -2295,7 +2300,8 @@ function vAnalysen(){
       <td class="mono">${fmt(b.datum)}</td>
       <td>${esc(TYPNAME[b.typ]||b.typ||'?')}</td>
       <td>${b.typ==='giesswasser'?esc(gwStelle(a)):b.satz?'Satz <span class="mono">'+esc(b.satz)+'</span>':'–'}${b.zusatz?` <span class="small">· ${esc(b.zusatz)}</span>`:''}${zustandTag(b.zustand)}${
-        (vz=>vz?` <span class="tag vgTag" title="Gehört zum Vergleich ${esc(vgVergleich().titel)}">${vgNr(vz.nr)} Vergleich</span>`:'')(b.typ==='blattsaft'?vgZeileVon(a):null)}</td>
+        (vz=>vz?` <span class="tag vgTag" title="Gehört zum Vergleich ${esc(vgVergleich().titel)}">${vgNr(vz.nr)} Vergleich</span>`:'')(b.typ==='blattsaft'?vgZeileVon(a):null)}${
+        b.proben.some(p=>p.verlaufAus)?` <span class="tag" title="Im Bericht oben aus der Grafik Blattsaft &amp; Giesswasser genommen">${b.proben.every(p=>p.verlaufAus)?'nicht in der Grafik':'teils nicht in der Grafik'}</span>`:''}</td>
       <td>${b.typ==='blattsaft'?b.proben.map(p=>`<span class="tag ${esc(p.blattalter||'misch')}">${esc(BLATTNAME[p.blattalter]||'Blatt?')}</span>`).join(' '):''}</td>
       <td class="tiny muted">${esc(a.labor||'von Hand')}</td>
       <td class="mono tiny">${esc(b.proben.map(p=>p.laborId).filter(Boolean).join(', ')||'–')}</td>
@@ -2358,7 +2364,8 @@ function detail(id){
   const dateien=[...new Set(ps.map(p=>p.quelle&&p.quelle.datei).filter(Boolean))];
   const texte=[...new Map(ps.filter(p=>p.quelle&&p.quelle.text).map(p=>[p.quelle.text,p.quelle])).values()];
   dialog(berichtTitel(b),
-    `<div class="row" style="margin-bottom:12px;gap:6px;align-items:center">
+    `${verlaufSchalter(b)}
+    <div class="row" style="margin-bottom:12px;gap:6px;align-items:center">
       ${zustandTag(b.zustand)}
       <span class="tag">${esc(a.labor||'von Hand erfasst')}</span>
       ${ps.filter(p=>p.laborId).map(p=>`<span class="tag">Probe ${esc(p.laborId)}${ps.length>1?' · '+esc(BLATTNAME[p.blattalter]||''):''}</span>`).join('')}
@@ -2377,13 +2384,55 @@ function detail(id){
      <button data-tun="loeschBericht" data-id="${esc(a.id)}">Entfernen</button>
      <div style="flex:1"></div><button data-tun="dlgZu">Schliessen</button>`);
 }
+/* Steht eine Probe in der Grafik Blattsaft & Giesswasser? Wer einen Wert
+   nicht dabeihaben will, nimmt ihn hier heraus – je Probe, bei Blattsaft
+   also junges und altes Blatt getrennt. Das ist eine Entscheidung über die
+   Daten und gilt darum für alle (Feld verlaufAus); die Werte bleiben im
+   Bestand und im Bericht. */
+function verlaufSchalter(b){
+  if(!b||(b.typ!=='blattsaft'&&b.typ!=='giesswasser'))return '';
+  const ps=b.proben,vgWeg=vgVerborgen();
+  if(b.typ==='blattsaft'&&ps.every(p=>vgWeg.has(p.id)))
+    return `<div class="verlaufWahl"><span class="small">Steht nicht im Verlauf – gehört zum Vergleich «${esc(vgVergleich().titel)}» (dort: «auch im Verlauf zeigen»).</span></div>`;
+  const ein=p=>`<label class="verlaufHaken${p.verlaufAus?' aus':''}"><input type="checkbox" data-aend="verlaufAn" data-id="${esc(p.id)}"${p.verlaufAus?'':' checked'}>${
+    ps.length>1?esc(BLATTSPALTE[p.blattalter]||'Probe'):'In der Grafik zeigen'}</label>`;
+  return `<div class="verlaufWahl${ps.every(p=>p.verlaufAus)?' aus':''}">${ps.length>1?'<span class="small"><b>In der Grafik zeigen:</b></span>':''}${ps.map(ein).join('')}
+    <span class="tiny muted">Blattsaft &amp; Giesswasser · gilt für alle · die Werte bleiben im Bestand</span></div>`;
+}
+AKTION.verlaufAn=(d,ev)=>{
+  const a=db.analysen.find(x=>x.id===d.id);if(!a)return;
+  const an=!!(ev&&ev.target&&ev.target.checked);
+  if(an)delete a.verlaufAus;else a.verlaufAus=true;
+  aend();
+  if(tab==='kombi'||tab==='analysen')render();
+  detail(a.id);   /* Bericht neu: «Im Verlauf zeigen» und der Schalter stimmen */
+  const h=document.querySelector(`#dlgBody input[data-aend="verlaufAn"][data-id="${a.id.replace(/["\\]/g,'\\$&')}"]`);if(h&&h.focus)h.focus();
+  toast(an?'Steht wieder in der Grafik.':'Aus der Grafik genommen – die Werte bleiben im Bestand.');
+};
+/* Was aus der Grafik genommen ist – zum Wiederfinden und Zurückholen */
+const verlaufAusBerichte=typ=>berichte().filter(b=>(!typ||b.typ===typ)&&(b.typ==='blattsaft'||b.typ==='giesswasser')&&b.proben.some(p=>p.verlaufAus));
+AKTION.verlaufAusListe=d=>{
+  const l=verlaufAusBerichte(d.typ||null);
+  if(!l.length){if(el('dlg').open)el('dlg').close();return toast('Nichts mehr ausgeblendet.')}
+  dialog('Aus der Grafik genommen',`<p class="small muted" style="margin:0 0 10px">Diese Proben stehen nicht in der Grafik Blattsaft &amp; Giesswasser. Die Werte sind im Bestand und im Bericht.</p>
+    <div class="vgWahlListe">${l.map(b=>`<div class="vgWahl"><span class="mono">${fmt(b.datum)}</span><span>${esc(berichtTitel(b).replace(/ · \d{2}\.\d{2}\.\d{4}$/,''))}</span>
+      ${b.proben.length>1?b.proben.filter(p=>p.verlaufAus).map(p=>`<span class="tag ${esc(p.blattalter||'misch')}">${esc(BLATTNAME[p.blattalter]||'Probe')}</span>`).join(' '):''}
+      <span style="flex:1"></span><button class="ghost klein" data-tun="detail" data-id="${esc(b.proben[0].id)}">Bericht ›</button>
+      <button class="klein" data-tun="verlaufZurueck" data-id="${esc(b.proben[0].id)}" data-typ="${esc(d.typ||'')}">wieder zeigen</button></div>`).join('')}</div>`,
+    `<button class="primary" data-tun="dlgZu">Schliessen</button>`);
+};
+AKTION.verlaufZurueck=d=>{
+  const b=berichtVon(d.id);if(!b)return;
+  for(const p of b.proben)delete p.verlaufAus;
+  aend();render();AKTION.verlaufAusListe({typ:d.typ||null});
+};
 /* Was am selben Tag beprobt wurde – zum Hinüberwechseln – und der Weg in
    die Grafik, wo die Tageslinie auf diesem Tag stehen bleibt. */
 function amTagZeile(b){
   if(!b||!b.datum)return '';
   const andere=berichte().filter(x=>x.datum===b.datum&&x.id!==b.id);
   const vz=b.typ==='blattsaft'?vgZeileVon(b.proben[0]):null,weg=vz&&vgVerborgen().has(b.proben[0].id);
-  const verlauf=(b.typ==='blattsaft'||b.typ==='giesswasser')&&!weg;
+  const verlauf=(b.typ==='blattsaft'||b.typ==='giesswasser')&&!weg&&!b.proben.every(p=>p.verlaufAus);
   if(!andere.length&&!verlauf&&!vz)return '';
   const titel=x=>[TYPNAME[x.typ]||x.typ,x.typ==='giesswasser'?gwStelle(x.proben[0]):x.satz?'Satz '+x.satz:null,x.zusatz||null].filter(Boolean).join(' · ');
   return `<div class="amTag">${andere.length?`<span class="small muted">Am selben Tag:</span>${andere.map(x=>`<button class="klein ghost" data-tun="detail" data-id="${esc(x.proben[0].id)}">${esc(titel(x))}</button>`).join('')}`:''}
@@ -2648,9 +2697,16 @@ let kbBlatt=null,kbWasser=null,kbEtage='beide',kbSkala='wert';
 function vKombi(){
   /* Die Proben des Vergleichs stehen im eigenen Reiter (siehe 8b). */
   const vgWeg=vgVerborgen(),vgN=vgWeg.size,vgPr=vgN===1?'Vergleichsprobe':'Vergleichsproben';
-  const blatt=db.analysen.filter(a=>a.typ==='blattsaft'&&a.datum&&!vgWeg.has(a.id));
-  const wasser=gwProben().filter(gwSichtbar);
+  const blatt=db.analysen.filter(a=>a.typ==='blattsaft'&&a.datum&&!vgWeg.has(a.id)&&!a.verlaufAus);
+  const wasser=gwProben().filter(gwSichtbar).filter(a=>!a.verlaufAus);
+  /* Von Hand aus der Grafik genommene Proben: im Kopf der Weg zurück */
+  const ausB=db.analysen.filter(a=>a.typ==='blattsaft'&&a.datum&&!vgWeg.has(a.id)&&a.verlaufAus).length;
+  const ausW=gwProben().filter(gwSichtbar).filter(a=>a.verlaufAus).length;
+  const ausLink=(n,typ)=>n?`<button class="ghost klein vgHin" data-tun="verlaufAusListe" data-typ="${typ}" title="Im Bericht oben aus der Grafik genommen – hier wieder zurückholen">${n} ${n===1?'Probe':'Proben'} ausgeblendet ›</button>`:'';
   const vgLink=vgWeg.size?`<button class="ghost klein vgHin" data-tun="reiter" data-reiter="vergleich" title="${vgN===1?'Diese Probe steht':'Diese Proben stehen'} nur im Reiter ${esc(vgVergleich().titel)} – dort lässt es sich ändern">${vgN} ${vgPr} vom ${fmt(vgVergleich().datum)} ›</button>`:'';
+  if(!blatt.length&&!wasser.length&&(ausB||ausW))return leerHinweis('Alle Analysen sind aus der Grafik genommen',
+    'Im Bericht steht oben, ob eine Probe in der Grafik steht. Die Werte sind weiterhin im Bestand.',
+    '<button class="primary" data-tun="verlaufAusListe">Ausgeblendete zeigen</button> <button data-tun="reiter" data-reiter="analysen">Zu den Analysen</button>');
   if(!blatt.length&&!wasser.length&&vgWeg.size)return leerHinweis('Noch keine Analysen im Verlauf',
     `${vgN===1?'Die Blattsaftprobe':`Die ${vgN} Blattsaftproben`} vom ${fmt(vgVergleich().datum)} ${vgN===1?'steht':'stehen'} im Reiter «${esc(vgVergleich().titel)}».`,
     '<button class="primary" data-tun="reiter" data-reiter="vergleich">Zum Vergleich</button> <button data-tun="reiter" data-reiter="analysen">Zu den Analysen</button>');
@@ -2729,7 +2785,7 @@ function vKombi(){
     return out;
   }
   function blattSpuren(F){
-    if(!blatt.length)return [{serien:[],hoehe:80,leerText:vgN?`${vgN} ${vgPr} – im eigenen Reiter.`:'Noch keine Blattsaftanalyse.'}];
+    if(!blatt.length)return [{serien:[],hoehe:80,leerText:ausB?`${ausB} ${ausB===1?'Probe':'Proben'} aus der Grafik genommen.`:vgN?`${vgN} ${vgPr} – im eigenen Reiter.`:'Noch keine Blattsaftanalyse.'}];
     if(!wahlB().length)return [{serien:[],hoehe:80,leerText:'Kein Wert gewählt – oben einen Nährstoff anklicken.'}];
     const serien=blattSerien(F),namen=wahlB().map(k=>NAME[k]||k);
     if(kbSkala==='lage')return [{titel:kurzListe(namen,5),serien,yTyp:'lage',yLabel:'Lage im Optimum des Labors',hoehe:210,
@@ -2744,7 +2800,7 @@ function vKombi(){
     });
   }
   function wasserSpuren(F){
-    if(!wasser.length)return [{serien:[],hoehe:80,leerText:'Noch keine Giesswasseranalyse.'}];
+    if(!wasser.length)return [{serien:[],hoehe:80,leerText:ausW?`${ausW} ${ausW===1?'Probe':'Proben'} aus der Grafik genommen.`:'Noch keine Giesswasseranalyse.'}];
     if(!wahlW().length)return [{serien:[],hoehe:80,leerText:'Kein Wert gewählt – oben einen Stoff anklicken.'}];
     const gr=spurGruppen(wasserSerien(F),3);
     if(!gr.length)return [{titel:kurzListe(wahlW().map(gwName),5),serien:[],hoehe:100,leerText:'keine Probe mit dieser Auswahl'}];
@@ -2786,8 +2842,8 @@ function vKombi(){
     const F=farben();
     zeitBild(el('cKb'),{aufKlick:true,minTage:14,stufen:STUFEN_TAGE.kombi,
       vorgaben:[['alles','alles'],['180','6 Monate'],['90','3 Monate']],
-      tafeln:[{kopf:'Blattsaft',linien:'blatt',neben:ngInfo(blattSerien(F))+vgLink,rechts:blattOptionen(),wahl:blattParams.map(k=>chip(F,k,wahlB().includes(k),NAME[k]||k,'kbStoff',nurNG(blatt,k))).join(''),spuren:blattSpuren(F).map(sp=>Object.assign(sp,{tageAlle:tageB}))},
-              {kopf:'Giesswasser',linien:'wasser',neben:ngInfo(wasserSerien(F)),rechts:(stellen.length>1?`<span class="zeichen">${stellen.map(st=>zeichen(gwForm[st],NEUTRAL)+esc(stelleTitel(st).replace(/^Reservoir /,''))).join(' ')}</span>`:'')+stellenKnopf(),
+      tafeln:[{kopf:'Blattsaft',linien:'blatt',neben:ngInfo(blattSerien(F))+vgLink+ausLink(ausB,'blattsaft'),rechts:blattOptionen(),wahl:blattParams.map(k=>chip(F,k,wahlB().includes(k),NAME[k]||k,'kbStoff',nurNG(blatt,k))).join(''),spuren:blattSpuren(F).map(sp=>Object.assign(sp,{tageAlle:tageB}))},
+              {kopf:'Giesswasser',linien:'wasser',neben:ngInfo(wasserSerien(F))+ausLink(ausW,'giesswasser'),rechts:(stellen.length>1?`<span class="zeichen">${stellen.map(st=>zeichen(gwForm[st],NEUTRAL)+esc(stelleTitel(st).replace(/^Reservoir /,''))).join(' ')}</span>`:'')+stellenKnopf(),
                wahl:wasserParams.map(k=>chip(F,k,wahlW().includes(k),gwName(k),'kbWass',nurNG(wasser,k))).join(''),spuren:wasserSpuren(F).map(sp=>Object.assign(sp,{tageAlle:tageW}))}],
       km:kmDaten('kombi'),kmNach:0});
   }
@@ -3330,7 +3386,7 @@ AKTION.vgSpeichern=d=>{
 };
 AKTION.imVergleich=d=>{
   const nr=+d.nr;if(el('dlg').open)el('dlg').close();
-  vgAus.delete(nr);tab='vergleich';render();vgZeigen(nr);
+  vgAus.delete(nr);tab='vergleich';render();vgZeigen(nr);vgRuhe=true;
   const z=document.querySelector&&document.querySelector(`#cVgP .vgZeile[data-nr="${nr}"]`);
   if(z){z.classList.add('blink');if(z.scrollIntoView)z.scrollIntoView({block:'nearest'});if(z.focus)z.focus({preventScroll:true});setTimeout(()=>z.classList.remove('blink'),1400)}
 };
@@ -3341,15 +3397,20 @@ let vgZeigerArt='mouse';
 const vgZiel=(t,sel)=>t&&t.closest?t.closest(sel):null;
 const VG_ZEIGBAR='#cVgK [data-nr],#cVgP .vgZeile[data-nr]';
 document.addEventListener('pointerdown',ev=>{vgZeigerArt=ev.pointerType||'mouse'},true);
+/* Nach «Im Vergleich zeigen» bleibt die Probe hervorgehoben, bis die Maus
+   sich wirklich bewegt – sonst gewinnt, was zufällig unter dem ruhenden
+   Zeiger liegt, sobald die Seite neu aufgebaut ist. */
+let vgRuhe=false;
+document.addEventListener('pointermove',ev=>{if(vgRuhe&&(ev.movementX||ev.movementY))vgRuhe=false},true);
 document.addEventListener('pointerover',ev=>{
-  if(tab!=='vergleich')return;
+  if(tab!=='vergleich'||vgRuhe)return;
   /* Bewegt sich die Maus, gilt das Festhalten durch den Finger nicht mehr */
   if(vgFest!=null){if(ev.pointerType!=='mouse')return;vgFest=null;vgZeigen(null)}
   const t=vgZiel(ev.target,VG_ZEIGBAR);
   if(t)vgZeigen(+t.dataset.nr);
 });
 document.addEventListener('pointerout',ev=>{
-  if(tab!=='vergleich'||vgFest!=null)return;
+  if(tab!=='vergleich'||vgFest!=null||vgRuhe)return;
   const t=vgZiel(ev.target,VG_ZEIGBAR),r=vgZiel(ev.relatedTarget,VG_ZEIGBAR);
   if(t&&(!r||r.dataset.nr!==t.dataset.nr))vgZeigen(null);
 });

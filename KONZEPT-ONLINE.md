@@ -482,3 +482,14 @@ Was sich am 5. Oktober abends (§12) geändert hat, gilt weiter – mit diesen
     dort ausgeblendet) und lassen sich wieder herausnehmen – die Analyse
     bleibt im Bestand. Ob eine Zeile ein- oder ausgeblendet ist, merkt sich
     das Gerät; neue Zeilen sind eingeschaltet.
+
+## 16 · Entschieden (17. Dezember): Werte aus der Grafik nehmen
+
+45. **Im Bericht oben ein Häkchen je Probe** – «In der Grafik zeigen», bei
+    Blattsaft für junges und altes Blatt getrennt. Man klickt einen Punkt
+    an, der Bericht geht auf, und dort entscheidet man, ob die Probe in der
+    Grafik Blattsaft & Giesswasser steht. Das ist eine Entscheidung über die
+    Daten und gilt darum für alle, die das Dashboard öffnen; die Werte
+    bleiben im Bestand, im Bericht und im Reiter Analysen. Im Kopf der
+    Grafik steht dann «n Proben ausgeblendet ›» mit einer Liste zum
+    Zurückholen.
